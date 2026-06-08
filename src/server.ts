@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * mime MCP server. Two tools: `from_extension` and `from_filename`.
+ * mime MCP server. Two tools: `from_extension` and `to_extension`.
  *
  * Looks up the IANA-registered MIME content-type for a given file extension.
  * Backed by the `mime` npm package which bundles the IANA MIME types
@@ -19,17 +19,22 @@ const VERSION = '0.1.0';
 
 /**
  * Return the MIME content-type for a bare extension (`"json"`, `".json"`, or
- * `"file.json"`). Returns null for unknown types.
+ * `"file.json"`). Returns null for unknown types or non-string input.
  */
 export function fromExtension(input: string): string | null {
+  if (typeof input !== 'string') return null;
   return mime.getType(input);
 }
 
 /**
  * Inverse: best-guess extension for a content-type (e.g. `"application/json" → "json"`).
+ * Returns null for unknown content-types or non-string input.
  */
 export function toExtension(contentType: string): string | null {
-  return mime.getExtension(contentType);
+  if (typeof contentType !== 'string') return null;
+  // `mime.getExtension("")` returns "" rather than null; normalise the empty /
+  // falsy result so callers always get a real extension or null.
+  return mime.getExtension(contentType) || null;
 }
 
 const server = new Server({ name: 'mime', version: VERSION }, { capabilities: { tools: {} } });
@@ -68,12 +73,18 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const { name, arguments: args } = req.params;
   try {
     if (name === 'from_extension') {
-      const a = args as unknown as { ext: string };
-      return jsonResult({ content_type: fromExtension(a.ext) });
+      const ext = (args as Record<string, unknown> | undefined)?.ext;
+      if (typeof ext !== 'string') {
+        return errorResult('from_extension requires a string "ext" argument');
+      }
+      return jsonResult({ content_type: fromExtension(ext) });
     }
     if (name === 'to_extension') {
-      const a = args as unknown as { content_type: string };
-      return jsonResult({ ext: toExtension(a.content_type) });
+      const contentType = (args as Record<string, unknown> | undefined)?.content_type;
+      if (typeof contentType !== 'string') {
+        return errorResult('to_extension requires a string "content_type" argument');
+      }
+      return jsonResult({ ext: toExtension(contentType) });
     }
     return errorResult('unknown tool: ' + name);
   } catch (err) {

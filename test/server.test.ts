@@ -30,3 +30,24 @@ test('inverse: content-type → extension', () => {
 test('returns null for unknown content-types', () => {
   assert.equal(toExtension('application/x-no-such-thing'), null);
 });
+
+test('content-type lookup ignores parameters and case', () => {
+  assert.equal(toExtension('application/json; charset=utf-8'), 'json');
+  assert.equal(toExtension('APPLICATION/JSON'), 'json');
+});
+
+test('returns null (not "") for an empty content-type', () => {
+  assert.equal(toExtension(''), null);
+});
+
+test('extension lookup is case-insensitive', () => {
+  assert.equal(fromExtension('.PDF'), 'application/pdf');
+  assert.equal(fromExtension('PNG'), 'image/png');
+});
+
+test('non-string input returns null instead of throwing', () => {
+  assert.equal(fromExtension(undefined as unknown as string), null);
+  assert.equal(fromExtension(null as unknown as string), null);
+  assert.equal(toExtension(undefined as unknown as string), null);
+  assert.equal(toExtension(42 as unknown as string), null);
+});
